@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import re
+
 from latexify.codegen import expression_rules
+
+_DERIV_RE = re.compile(r"^d([A-Za-z][A-Za-z0-9]*)_d([A-Za-z][A-Za-z0-9]*)$")
 
 
 class IdentifierConverter:
@@ -18,6 +22,7 @@ class IdentifierConverter:
     _use_math_symbols: bool
     _use_mathrm: bool
     _escape_underscores: bool
+    _use_deriv_notation: bool
 
     def __init__(
         self,
@@ -25,6 +30,7 @@ class IdentifierConverter:
         use_math_symbols: bool,
         use_mathrm: bool = True,
         escape_underscores: bool = True,
+        use_deriv_notation: bool = False,
     ) -> None:
         r"""Initializer.
 
@@ -39,6 +45,7 @@ class IdentifierConverter:
         self._use_math_symbols = use_math_symbols
         self._use_mathrm = use_mathrm
         self._escape_underscores = escape_underscores
+        self._use_deriv_notation = use_deriv_notation
 
     def convert(self, name: str) -> tuple[str, bool]:
         """Converts Python identifier to LaTeX expression.
@@ -55,6 +62,13 @@ class IdentifierConverter:
             LatexifyError: Resulting latex is not valid. This most likely occurs where
             the symbol starts or ends with an underscore, and escape_underscores=False.
         """
+        if self._use_deriv_notation:
+            m = _DERIV_RE.match(name)
+            if m:
+                num = self.convert(m.group(1))[0]
+                den = self.convert(m.group(2))[0]
+                return rf"\frac{{\partial {num}}}{{\partial {den}}}", False
+
         if not self._escape_underscores and "_" in name:
             # Check if we are going to generate an invalid Latex string. Better to
             # raise an exception here than have the resulting Latex fail to
@@ -65,16 +79,20 @@ class IdentifierConverter:
                     "Neither preceding/trailing underscores nor double underscores is "
                     f"allowed by the `escape_underscores` option, but got: {name}"
                 )
-            elems = [
-                IdentifierConverter(
-                    use_math_symbols=self._use_math_symbols,
-                    use_mathrm=False,
-                    escape_underscores=True,
-                ).convert(n)[0]
-                for n in name_splits
-            ]
-            # Wrap sub identifiers in nested braces
+            inner = IdentifierConverter(
+                use_math_symbols=self._use_math_symbols,
+                use_mathrm=False,
+                escape_underscores=False,
+                use_deriv_notation=self._use_deriv_notation,
+            )
+            # _hat suffix → \hat{base}
+            if name_splits[-1] == "hat":
+                base = inner.convert("_".join(name_splits[:-1]))[0]
+                return rf"\hat{{{base}}}", False
+            elems = [inner.convert(n)[0] for n in name_splits]
+            # Wrap sub identifiers in nested braces and return — do not wrap in \mathrm
             name = "_{".join(elems) + "}" * (len(elems) - 1)
+            return name, False
 
         if self._use_math_symbols and name in expression_rules.MATH_SYMBOLS:
             return "\\" + name, True

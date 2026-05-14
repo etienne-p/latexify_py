@@ -28,6 +28,7 @@ class AlgorithmicCodegen(ast.NodeVisitor):
         use_math_symbols: bool = False,
         use_set_symbols: bool = False,
         escape_underscores: bool = True,
+        use_deriv_notation: bool = False,
     ) -> None:
         """Initializer.
 
@@ -35,16 +36,20 @@ class AlgorithmicCodegen(ast.NodeVisitor):
             use_math_symbols: Whether to convert identifiers with a math symbol surface
                 (e.g., "alpha") to the LaTeX symbol (e.g., "\\alpha").
             use_set_symbols: Whether to use set symbols or not.
+            use_deriv_notation: Whether to render dX_dY identifiers as partial
+                derivatives \\frac{\\partial X}{\\partial Y}.
         """
         self._expression_codegen = expression_codegen.ExpressionCodegen(
             use_math_symbols=use_math_symbols,
             use_set_symbols=use_set_symbols,
             escape_underscores=escape_underscores,
+            use_deriv_notation=use_deriv_notation,
         )
         self._identifier_converter = identifier_converter.IdentifierConverter(
             use_math_symbols=use_math_symbols,
             use_mathrm=False,
             escape_underscores=escape_underscores,
+            use_deriv_notation=use_deriv_notation,
         )
         self._indent_level = 0
 
@@ -64,6 +69,12 @@ class AlgorithmicCodegen(ast.NodeVisitor):
 
     def visit_Expr(self, node: ast.Expr) -> str:
         """Visit an Expr node."""
+        if isinstance(node.value, ast.Yield):
+            yield_node = node.value
+            if yield_node.value is None:
+                return self._add_indent(r"\State $\mathbf{yield}$")
+            value_latex = self._expression_codegen.visit(yield_node.value)
+            return self._add_indent(rf"\State $\mathbf{{yield}}\ {value_latex}$")
         return self._add_indent(
             rf"\State ${self._expression_codegen.visit(node.value)}$"
         )
@@ -89,7 +100,9 @@ class AlgorithmicCodegen(ast.NodeVisitor):
     # TODO(ZibingZhang): support nested functions
     def visit_FunctionDef(self, node: ast.FunctionDef) -> str:
         """Visit a FunctionDef node."""
-        name_latex = self._identifier_converter.convert(node.name)[0]
+        # Always escape underscores in the function name: \Function{name}{} cannot
+        # contain subscript braces like adam_{step} without breaking LaTeX argument parsing.
+        name_latex = node.name.replace("_", r"\_")
 
         # Arguments
         arg_strs = [
@@ -204,6 +217,7 @@ class IPythonAlgorithmicCodegen(ast.NodeVisitor):
         use_math_symbols: bool = False,
         use_set_symbols: bool = False,
         escape_underscores: bool = True,
+        use_deriv_notation: bool = False,
     ) -> None:
         """Initializer.
 
@@ -211,14 +225,19 @@ class IPythonAlgorithmicCodegen(ast.NodeVisitor):
             use_math_symbols: Whether to convert identifiers with a math symbol surface
                 (e.g., "alpha") to the LaTeX symbol (e.g., "\\alpha").
             use_set_symbols: Whether to use set symbols or not.
+            use_deriv_notation: Whether to render dX_dY identifiers as partial
+                derivatives \\frac{\\partial X}{\\partial Y}.
         """
         self._expression_codegen = expression_codegen.ExpressionCodegen(
             use_math_symbols=use_math_symbols,
             use_set_symbols=use_set_symbols,
             escape_underscores=escape_underscores,
+            use_deriv_notation=use_deriv_notation,
         )
         self._identifier_converter = identifier_converter.IdentifierConverter(
-            use_math_symbols=use_math_symbols, escape_underscores=escape_underscores
+            use_math_symbols=use_math_symbols,
+            escape_underscores=escape_underscores,
+            use_deriv_notation=use_deriv_notation,
         )
         self._indent_level = 0
 
@@ -238,6 +257,12 @@ class IPythonAlgorithmicCodegen(ast.NodeVisitor):
 
     def visit_Expr(self, node: ast.Expr) -> str:
         """Visit an Expr node."""
+        if isinstance(node.value, ast.Yield):
+            yield_node = node.value
+            if yield_node.value is None:
+                return self._add_indent(r"\mathbf{yield}")
+            value_latex = self._expression_codegen.visit(yield_node.value)
+            return self._add_indent(rf"\mathbf{{yield}} \ {value_latex}")
         return self._add_indent(self._expression_codegen.visit(node.value))
 
     def visit_For(self, node: ast.For) -> str:

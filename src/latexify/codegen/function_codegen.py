@@ -26,6 +26,7 @@ class FunctionCodegen(ast.NodeVisitor):
         use_signature: bool = True,
         use_set_symbols: bool = False,
         escape_underscores: bool = True,
+        use_deriv_notation: bool = False,
     ) -> None:
         """Initializer.
 
@@ -35,14 +36,19 @@ class FunctionCodegen(ast.NodeVisitor):
             use_signature: Whether to add the function signature before the expression
                 or not.
             use_set_symbols: Whether to use set symbols or not.
+            use_deriv_notation: Whether to render dX_dY identifiers as partial
+                derivatives \\frac{\\partial X}{\\partial Y}.
         """
         self._expression_codegen = expression_codegen.ExpressionCodegen(
             use_math_symbols=use_math_symbols,
             use_set_symbols=use_set_symbols,
             escape_underscores=escape_underscores,
+            use_deriv_notation=use_deriv_notation,
         )
         self._identifier_converter = identifier_converter.IdentifierConverter(
-            use_math_symbols=use_math_symbols, escape_underscores=escape_underscores
+            use_math_symbols=use_math_symbols,
+            escape_underscores=escape_underscores,
+            use_deriv_notation=use_deriv_notation,
         )
         self._use_signature = use_signature
 

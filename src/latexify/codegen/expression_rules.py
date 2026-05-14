@@ -243,8 +243,14 @@ BUILTIN_FUNCS: dict[str, FunctionRule] = {
     "coth": FunctionRule(r"\coth", is_unary=True),
     "csc": FunctionRule(r"\csc", is_unary=True),
     "csch": FunctionRule(r"\mathrm{csch}", is_unary=True),
-    "exp": FunctionRule(r"\exp", is_unary=True),
+    "exp": FunctionRule(r"e^{", "}", is_wrapped=True),
+    "exp2": FunctionRule(r"2^{", "}", is_wrapped=True),
     "fabs": FunctionRule(r"\mathopen{}\left|", r"\mathclose{}\right|", is_wrapped=True),
+    "norm": FunctionRule(
+        r"\mathopen{}\left\|", r"\mathclose{}\right\|", is_wrapped=True
+    ),
+
+    "trace": FunctionRule(r"\mathrm{tr}", is_unary=True),
     "factorial": FunctionRule("", "!", is_unary=True),
     "floor": FunctionRule(
         r"\mathopen{}\left\lfloor", r"\mathclose{}\right\rfloor", is_wrapped=True

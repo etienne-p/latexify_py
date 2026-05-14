@@ -23,6 +23,7 @@ class ExpressionCodegen(ast.NodeVisitor):
         use_math_symbols: bool = False,
         use_set_symbols: bool = False,
         escape_underscores: bool = True,
+        use_deriv_notation: bool = False,
     ) -> None:
         """Initializer.
 
@@ -30,9 +31,13 @@ class ExpressionCodegen(ast.NodeVisitor):
             use_math_symbols: Whether to convert identifiers with a math symbol
                 surface (e.g., "alpha") to the LaTeX symbol (e.g., "\\alpha").
             use_set_symbols: Whether to use set symbols or not.
+            use_deriv_notation: Whether to render dX_dY identifiers as partial
+                derivatives \\frac{\\partial X}{\\partial Y}.
         """
         self._identifier_converter = identifier_converter.IdentifierConverter(
-            use_math_symbols=use_math_symbols, escape_underscores=escape_underscores
+            use_math_symbols=use_math_symbols,
+            escape_underscores=escape_underscores,
+            use_deriv_notation=use_deriv_notation,
         )
 
         self._bin_op_rules = (
@@ -324,6 +329,14 @@ class ExpressionCodegen(ast.NodeVisitor):
                     return rf"{matrix}^{{{power_arg.n}}}"
         return None
 
+    def _generate_outer(self, node: ast.Call) -> str | None:
+        """Generates LaTeX for numpy.outer as the outer product a \\otimes b."""
+        if len(node.args) != 2:
+            return None
+        lhs = self._wrap_operand(node.args[0], expression_rules._CALL_PRECEDENCE, False)
+        rhs = self._wrap_operand(node.args[1], expression_rules._CALL_PRECEDENCE, False)
+        return rf"{lhs} \otimes {rhs}"
+
     def _generate_inv(self, node: ast.Call) -> str | None:
         """Generates LaTeX for numpy.linalg.inv.
         Args:
@@ -390,6 +403,8 @@ class ExpressionCodegen(ast.NodeVisitor):
             special_latex = self._generate_matrix_rank(node)
         elif func_name == "matrix_power":
             special_latex = self._generate_matrix_power(node)
+        elif func_name == "outer":
+            special_latex = self._generate_outer(node)
         elif func_name == "inv":
             special_latex = self._generate_inv(node)
         elif func_name == "pinv":
@@ -447,6 +462,8 @@ class ExpressionCodegen(ast.NodeVisitor):
     def visit_Attribute(self, node: ast.Attribute) -> str:
         """Visit an Attribute node."""
         vstr = self.visit(node.value)
+        if node.attr == "T":
+            return vstr + r"^{\top}"
         astr = self._identifier_converter.convert(node.attr)[0]
         return vstr + "." + astr
 

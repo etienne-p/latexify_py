@@ -36,6 +36,7 @@ class Config:
     use_set_symbols: bool
     use_signature: bool
     escape_underscores: bool
+    use_deriv_notation: bool
 
     def merge(self, *, config: Config | None = None, **kwargs) -> Config:
         """Merge configuration based on old configuration and field values.
@@ -77,4 +78,5 @@ class Config:
             use_set_symbols=False,
             use_signature=True,
             escape_underscores=True,
+            use_deriv_notation=False,
         )
